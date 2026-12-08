@@ -1,20 +1,26 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowIcon, BoxIcon, ClockIcon, HomeIcon, ShieldIcon, UsersIcon } from "@/components/icons";
+import { useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
+import { ArrowIcon, BoxIcon, HomeIcon, LockIcon, ShieldIcon, UsersIcon } from "@/components/icons";
+import { backendRequest } from "@/lib/backend-api";
 
-const Field = ({ label, placeholder, wide = false }: { label: string; placeholder: string; wide?: boolean }) => (
+type FieldProps = ComponentPropsWithoutRef<"input"> & { label: string; wide?: boolean };
+
+const Field = ({ label, wide = false, ...inputProps }: FieldProps) => (
   <label className={wide ? "registration-field wide" : "registration-field"}>
     <span>{label}</span>
-    <input placeholder={placeholder} />
+    <input {...inputProps} />
   </label>
 );
 
-const SelectField = ({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) => (
+const SelectField = ({ label, name, options, wide = false }: { label: string; name: string; options: string[]; wide?: boolean }) => (
   <label className={wide ? "registration-field wide" : "registration-field"}>
     <span>{label}</span>
-    <select defaultValue=""><option value="" disabled>{children}</option><option>Yes</option><option>No</option></select>
+    <select defaultValue="" name={name}>
+      <option value="">Select an option</option>
+      {options.map((option) => <option key={option}>{option}</option>)}
+    </select>
   </label>
 );
 
@@ -27,6 +33,61 @@ const FormSection = ({ icon, title, children }: { icon: React.ReactNode; title: 
 
 export function BuilderRegistration() {
   const [step, setStep] = useState(1);
+  const [companyDetails, setCompanyDetails] = useState<Record<string, string> | null>(null);
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  function goBack() {
+    if (isSubmitting || step !== 2) return;
+    setError("");
+    setStep(1);
+  }
+
+  function continueToWorkflow(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const details = Object.fromEntries(
+      Array.from(new FormData(event.currentTarget), ([name, value]) => [name, String(value).trim()]),
+    );
+    if (!details.companyName || !details.primaryContactName) {
+      setError("Enter your company name and primary contact name.");
+      return;
+    }
+
+    setError("");
+    setCompanyDetails(details);
+    setStep(2);
+  }
+
+  async function submitApplication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting || !companyDetails || step !== 2) return;
+
+    const form = new FormData(event.currentTarget);
+    const [firstName, ...lastName] = companyDetails.primaryContactName.split(/\s+/);
+    const details = {
+      ...companyDetails,
+      ...Object.fromEntries(form),
+      firstName,
+      lastName: lastName.join(" "),
+      email: companyDetails.primaryContactEmail,
+      phone: companyDetails.primaryContactMobile,
+      clientReceives: form.getAll("clientReceives"),
+    };
+
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await backendRequest("/builders/register", {
+        method: "POST",
+        body: JSON.stringify(details),
+      });
+      setStep(3);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to submit your application. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <main className="registration-page">
@@ -39,80 +100,83 @@ export function BuilderRegistration() {
           <h1>Builder registration</h1>
           <p>Step {step} of 3 — {step === 1 ? "Company information" : step === 2 ? "Lead workflow & customer selection" : "Verification & approval"}</p>
           <div className="registration-steps">
-            <button className={step === 1 ? "active" : "done"} onClick={() => setStep(1)}><b>{step > 1 ? "✓" : "1"}</b><span>Company info</span></button>
+            <button aria-current={step === 1 ? "step" : undefined} className={step === 1 ? "active" : "done"} disabled={step !== 2 || isSubmitting} onClick={goBack} type="button"><b>{step > 1 ? "✓" : "1"}</b><span>Company info</span></button>
             <i />
-            <button className={step === 2 ? "active" : step > 2 ? "done" : ""} onClick={() => setStep(2)}><b>{step > 2 ? "✓" : "2"}</b><span>Lead workflow</span></button>
+            <button aria-current={step === 2 ? "step" : undefined} className={step === 2 ? "active" : step > 2 ? "done" : ""} disabled type="button"><b>{step > 2 ? "✓" : "2"}</b><span>Lead workflow</span></button>
             <i />
-            <button className={step === 3 ? "active" : ""} onClick={() => step === 3 && setStep(3)}><b>3</b><span>Verification</span></button>
+            <button aria-current={step === 3 ? "step" : undefined} className={step === 3 ? "active" : ""} disabled type="button"><b>3</b><span>Verification</span></button>
           </div>
         </div>
       </section>
       {step === 3 ? (
         <section className="registration-card verification-card">
-          <div className="verification-heading">
+          <div className="verification-heading" role="status">
             <div className="verification-shield"><ShieldIcon size={42} /></div>
             <h2>Application submitted</h2>
-            <p>Our team will verify your details within <strong>1–2 business days.</strong></p>
+            <p>Your builder account is pending approval. You can sign in once your application is approved.</p>
           </div>
-          <div className="verification-body">
-            <h3>Admin verification checklist</h3>
-            <div className="verification-list">
-              <article><span className="status-icon success">✓</span><div><h4>Company details received</h4><p>Acme Homes Pty Ltd&nbsp; • &nbsp;ABN 12 345 678 901</p></div><b className="status success">Received</b></article>
-              <article><span className="status-icon review"><ClockIcon size={18} /></span><div><h4>Builder licence check</h4><p>BL-00482901&nbsp; • &nbsp;VIC Building Authority</p></div><b className="status review">In review</b></article>
-              <article><span className="status-icon review"><ClockIcon size={18} /></span><div><h4>Business details verified</h4><p>ABN Lookup&nbsp; • &nbsp;ASIC cross-reference</p></div><b className="status review">In review</b></article>
-            </div>
-            <div className="verification-next">
-              <div><span className="info-icon">i</span><div><h4>What happens next?</h4><p>Our onboarding team reviews your information and verifies your credentials.</p></div></div>
-              <ul><li>Email confirmation</li><li>Dashboard access</li><li>Display Home setup access</li><li>Lead management tools</li><li>Product selection portal</li></ul>
-            </div>
-          </div>
-          <div className="verification-actions"><Link className="registration-back" href="/">← Back to homepage</Link><div><button disabled>Go to dashboard <ArrowIcon size={18} /></button><small>You will be able to access the dashboard<br />once your account is approved.</small></div></div>
+          <div className="verification-actions"><Link className="registration-back" href="/">← Back to homepage</Link></div>
         </section>
-      ) : <form className="registration-card" onSubmit={(event) => event.preventDefault()}>
-        {step === 1 ? (
-          <>
+      ) : (
+        <div className="registration-card">
+          <form hidden={step !== 1} method="post" onSubmit={continueToWorkflow}>
             <FormSection icon={<HomeIcon />} title="Business details">
-              <Field label="Company legal name" placeholder="Acme Constructions Pty Ltd" />
-              <Field label="Trading name" placeholder="Acme Homes" />
-              <Field label="ABN" placeholder="12 345 678 901" />
-              <Field label="Builder licence number" placeholder="BL-XXXXXXXX" />
-              <Field label="Years in operation" placeholder="12" />
-              <Field label="Number of display homes" placeholder="4" />
-              <Field label="Regions / suburbs serviced" placeholder="North Melbourne, Geelong, Ballarat..." wide />
-              <Field label="Company website" placeholder="https://..." />
-              <Field label="Social media" placeholder="Instagram, Facebook..." />
+              <Field label="Company legal name" name="companyName" placeholder="Acme Constructions Pty Ltd" required />
+              <Field label="Trading name" name="tradingName" placeholder="Acme Homes" />
+              <Field label="ABN" name="abn" placeholder="12 345 678 901" />
+              <Field label="Builder licence number" name="licenseNumber" placeholder="BL-XXXXXXXX" />
+              <Field label="Years in operation" min={0} name="yearsInOperation" placeholder="12" type="number" />
+              <Field label="Number of display homes" min={0} name="displayHomesCount" placeholder="4" type="number" />
+              <Field label="Regions / suburbs serviced" name="regionsServiced" placeholder="North Melbourne, Geelong, Ballarat..." wide />
+              <Field label="Company website" name="website" placeholder="https://..." />
+              <Field label="Social media" name="socialMediaLinks" placeholder="Instagram, Facebook..." />
             </FormSection>
             <FormSection icon={<UsersIcon />} title="Primary contact">
-              <Field label="Full name" placeholder="Jane Smith" />
-              <Field label="Position / title" placeholder="Sales Director" />
-              <Field label="Email" placeholder="jane@acmehomes.com.au" />
-              <Field label="Mobile" placeholder="+61 4XX XXX XXX" />
-              <SelectField label="Preferred contact method" wide>Email</SelectField>
+              <Field autoComplete="name" label="Full name" name="primaryContactName" placeholder="Jane Smith" required />
+              <Field label="Position / title" name="primaryContactPosition" placeholder="Sales Director" />
+              <Field autoComplete="email" label="Email" name="primaryContactEmail" placeholder="jane@acmehomes.com.au" required type="email" />
+              <Field autoComplete="tel" label="Mobile" name="primaryContactMobile" placeholder="+61 4XX XXX XXX" type="tel" />
+              <SelectField label="Preferred contact method" name="preferredContactMethod" options={["Email", "Phone"]} wide />
             </FormSection>
             <FormSection icon={<BoxIcon />} title="Business structure">
-              <SelectField label="Builder type">Volume builder</SelectField>
-              <Field label="Homes built per year" placeholder="50" />
-              <Field label="Sales consultants" placeholder="6" />
-              <Field label="Colour consultants" placeholder="2" />
-              <SelectField label="Internal marketing team?" wide>Yes</SelectField>
+              <SelectField label="Builder type" name="builderType" options={["Volume builder", "Custom builder", "Knockdown rebuild", "Renovation builder"]} />
+              <Field label="Homes built per year" min={0} name="homesBuiltPerYear" placeholder="50" type="number" />
+              <Field label="Sales consultants" min={0} name="salesConsultantsCount" placeholder="6" type="number" />
+              <Field label="Colour consultants" min={0} name="colourConsultantsCount" placeholder="2" type="number" />
+              <SelectField label="Internal marketing team?" name="hasInternalMarketingTeam" options={["Yes", "No"]} wide />
             </FormSection>
-            <div className="registration-actions end"><button className="registration-primary" type="button" onClick={() => setStep(2)}>Continue to lead workflow <ArrowIcon size={18} /></button></div>
-          </>
-        ) : (
-          <>
+            {step === 1 && error && <p className="auth-error" role="alert">{error}</p>}
+            <div className="registration-actions end"><button className="registration-primary" type="submit">Continue to lead workflow <ArrowIcon size={18} /></button></div>
+          </form>
+          <form aria-busy={isSubmitting} hidden={step !== 2} method="post" onSubmit={submitApplication}>
             <FormSection icon={<BoxIcon />} title="Customer selection process">
-              <SelectField label="How are colour selections currently managed?" wide>Studio appointments</SelectField>
-              <div className="registration-choice wide"><span>Clients receive</span><div><label><input defaultChecked type="checkbox" /> PDF selections</label><label><input type="checkbox" /> Physical folders</label><label><input defaultChecked type="checkbox" /> Studio appointments</label></div></div>
-              <SelectField label="Export selections?">Yes — auto</SelectField>
-              <Field label="Selections sent to" placeholder="selections@acme.com.au" />
+              <SelectField label="How are colour selections currently managed?" name="colourSelectionManagement" options={["Studio appointments", "Online forms", "Manual spreadsheets", "Mixed workflow"]} wide />
+              <div className="registration-choice wide">
+                <span>Clients receive</span>
+                <div>
+                  {["PDF selections", "Physical folders", "Studio appointments"].map((option) => (
+                    <label key={option}><input defaultChecked={option === "PDF selections"} name="clientReceives" type="checkbox" value={option} /> {option}</label>
+                  ))}
+                </div>
+              </div>
+              <SelectField label="Export selections?" name="exportSelections" options={["Yes - auto", "Yes - manual", "No"]} />
+              <Field label="Selections sent to" name="selectionsSentTo" placeholder="selections@acme.com.au" type="email" />
             </FormSection>
             <FormSection icon={<UsersIcon />} title="Lead workflow">
-              <Field label="New leads sent to" placeholder="sales@acmehomes.com.au" />
+              <Field label="New leads sent to" name="newLeadsSentTo" placeholder="sales@acmehomes.com.au" type="email" />
             </FormSection>
-            <div className="registration-actions"><button className="registration-back" type="button" onClick={() => setStep(1)}>← Back</button><button className="registration-primary" type="button" onClick={() => setStep(3)}>Submit application <ArrowIcon size={18} /></button></div>
-          </>
-        )}
-      </form>}
+            <FormSection icon={<LockIcon />} title="Account password">
+              <Field aria-describedby="registration-password-requirements" autoComplete="new-password" label="Password" minLength={8} name="password" readOnly={isSubmitting} required type="password" wide />
+              <small className="wide" id="registration-password-requirements">Use at least 8 characters, including uppercase and lowercase letters, a number, and a special character.</small>
+            </FormSection>
+            {step === 2 && error && <p className="auth-error" role="alert">{error}</p>}
+            <div className="registration-actions">
+              <button className="registration-back" disabled={isSubmitting} onClick={goBack} type="button">← Back</button>
+              <button className="registration-primary" disabled={isSubmitting} type="submit">{isSubmitting ? "Submitting application…" : "Submit application"} <ArrowIcon size={18} /></button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }
