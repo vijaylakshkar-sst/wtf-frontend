@@ -5,6 +5,7 @@ import "./dashboard.css";
 import "./registration.css";
 import "./supplier-dashboard.css";
 import "./admin-dashboard.css";
+import "./admin-review.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),

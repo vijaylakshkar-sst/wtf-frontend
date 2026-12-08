@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ComponentType } from "react";
+import { useMemo, useState } from "react";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import { ArrowIcon } from "@/components/icons";
 import { ProductGuideStepper } from "@/components/builder/product-guide/product-guide-stepper";
@@ -10,17 +10,9 @@ import { ProductGuideUploadStep } from "@/components/builder/product-guide/steps
 import { ProductGuideSuccessStep } from "@/components/builder/product-guide/steps/product-guide-success-step";
 import { productGuideSteps, type ProductGuideStepId } from "@/components/builder/product-guide/workflow-data";
 
-type ProductGuideStepComponent = ComponentType<any>;
-
-const stepComponents: Record<ProductGuideStepId, ProductGuideStepComponent> = {
-  upload: ProductGuideUploadStep,
-  "colour-review": ColourReviewStep,
-  success: ProductGuideSuccessStep,
-};
-
 export function ProductGuidePage() {
   const [activeStep, setActiveStep] = useState<ProductGuideStepId>("upload");
-  const [notice, setNotice] = useState("Product guide ready.");
+  const notice = "Product guide ready.";
   const successMessage = "Your guide is now available for builders to use in the separate product guide workflow.";
 
   const activeIndex = productGuideSteps.findIndex((step) => step.id === activeStep);
@@ -34,10 +26,14 @@ export function ProductGuidePage() {
   );
 
   const renderActiveStep = () => {
-    const ActiveStep = stepComponents[activeStep];
-    return activeStep === "success"
-      ? <ActiveStep message={successMessage} />
-      : <ActiveStep onNotice={setNotice} />;
+    switch (activeStep) {
+      case "upload":
+        return <ProductGuideUploadStep />;
+      case "colour-review":
+        return <ColourReviewStep />;
+      case "success":
+        return <ProductGuideSuccessStep message={successMessage} />;
+    }
   };
 
   return (

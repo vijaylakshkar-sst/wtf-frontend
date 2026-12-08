@@ -23,7 +23,7 @@ export function SupplierProductManagementPage() {
       return matchesCategory && matchesQuery;
     });
 
-    return [...filtered].sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name) : b.id - a.id);
+    return [...filtered].sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name) : Number(b.id) - Number(a.id));
   }, [activeCategory, products, query, sortBy]);
 
   return (

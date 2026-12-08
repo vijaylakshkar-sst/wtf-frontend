@@ -3,11 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BuilderShell } from "@/components/builder/builder-shell";
-import { BookOpenIcon, BoxIcon, CheckIcon, ClipboardIcon, EditIcon, HomeIcon, SparklesIcon, TagIcon, UploadIcon, XIcon } from "@/components/icons";
-import { supplierProductCatalog } from "@/components/builder/products/data";
-import { PdfPanel } from "@/components/builder/products/upload-pdf/pdf-panel";
-import { VerifyEditStep } from "@/components/builder/products/upload-pdf/steps/verify-edit-step";
-import { extractedProducts, extractionTasks } from "@/components/builder/products/upload-pdf/workflow-data";
+import { BookOpenIcon, BoxIcon, CheckIcon, ClipboardIcon, EditIcon, HomeIcon, TagIcon, UploadIcon, XIcon } from "@/components/icons";
 
 const initialForm = {
   name: "",
@@ -26,101 +22,28 @@ export function AddProductPage() {
   const [notice, setNotice] = useState("Manual product form ready.");
   const [source, setSource] = useState<"own" | "supplier">("own");
   const [ownMode, setOwnMode] = useState<"manual" | "csv" | "invoice">("manual");
-  const [uploadStage, setUploadStage] = useState<"form" | "processing" | "results" | "verify" | "published">("form");
-  const [submissionView, setSubmissionView] = useState<"none" | "draft" | "published">("none");
-  const [processingStep, setProcessingStep] = useState(0);
+  const [submissionView] = useState<"none">("none");
   const [manualImagePreview, setManualImagePreview] = useState<string>("");
   const [manualImageName, setManualImageName] = useState<string>("");
-  const [selectedSupplierId, setSelectedSupplierId] = useState<string>(supplierProductCatalog[0].id);
-  const [selectedProductCode, setSelectedProductCode] = useState<string>(supplierProductCatalog[0].products[0].code);
-  const uploadTimerRef = useRef<number | null>(null);
   const manualImageInputRef = useRef<HTMLInputElement | null>(null);
-  const completionState =
-    submissionView === "draft"
-      ? {
-          badgeClass: "manual-product-draft-badge",
-          buttonLabel: "Continue editing",
-          description: "The product has been saved and you can continue editing it later from the product library.",
-          heading: "Your product saved as draft",
-          primaryAction: () => setSubmissionView("none"),
-          primaryLabel: "Back to products",
-          titleClass: "manual-product-draft-title",
-        }
-      : submissionView === "published"
-        ? {
-            badgeClass: "",
-            buttonLabel: "Add another product",
-            description: "Your extracted products are now live and ready for verification and management from the product library.",
-            heading: "Product published successfully",
-            primaryAction: () => {
-              setSubmissionView("none");
-              setUploadStage("form");
-              setNotice("Start a new product upload.");
-            },
-            primaryLabel: "Back to products",
-            titleClass: "",
-          }
-        : null;
-  const selectedSupplier = supplierProductCatalog.find((supplier) => supplier.id === selectedSupplierId) ?? supplierProductCatalog[0];
-  const selectedSupplierProduct = selectedSupplier.products.find((product) => product.code === selectedProductCode) ?? selectedSupplier.products[0];
-
-  useEffect(() => {
-    if (uploadStage !== "processing") {
-      setProcessingStep(0);
-      if (uploadTimerRef.current) {
-        window.clearInterval(uploadTimerRef.current);
-        uploadTimerRef.current = null;
-      }
-      return;
-    }
-
-    setProcessingStep(0);
-
-    if (uploadTimerRef.current) {
-      window.clearInterval(uploadTimerRef.current);
-    }
-
-    const tick = window.setInterval(() => {
-      setProcessingStep((current) => {
-        const next = Math.min(current + 1, 6);
-        return next;
-      });
-    }, 1400);
-
-    const doneTimer = window.setTimeout(() => {
-      setUploadStage("results");
-      setProcessingStep(6);
-      window.clearInterval(tick);
-      uploadTimerRef.current = null;
-    }, 10000);
-
-    uploadTimerRef.current = tick as unknown as number;
-
-    return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(doneTimer);
-    };
-  }, [uploadStage]);
-
   function updateField(field: keyof typeof initialForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
   function saveDraft(message: string) {
+    if (source === "supplier") {
+      setNotice("Supplier catalogue is unavailable. No product was saved.");
+      return;
+    }
     setNotice(message);
-    setSubmissionView("draft");
   }
 
   function publishProduct() {
-    setNotice("Product published successfully.");
-    setSubmissionView("published");
-  }
-
-  function chooseSupplier(supplierId: string) {
-    const supplier = supplierProductCatalog.find((item) => item.id === supplierId) ?? supplierProductCatalog[0];
-    setSelectedSupplierId(supplier.id);
-    setSelectedProductCode(supplier.products[0].code);
-    setNotice(`${supplier.supplier} products loaded.`);
+    if (source === "supplier") {
+      setNotice("Supplier catalogue is unavailable. No product was published.");
+      return;
+    }
+    setNotice("Product submission is not connected. No product was published.");
   }
 
   function handleManualImageUpload(file?: File) {
@@ -153,34 +76,20 @@ export function AddProductPage() {
         <section className="manual-product-modal manual-product-page-card">
           <header className="manual-product-header">
             <span><UploadIcon size={29} /></span>
-            <div><h2>Add product</h2><p>Choose an existing supplier product or add your own product details.</p></div>
+            <div><h2>Add product</h2><p>Enter product details or review the supplier catalogue availability.</p></div>
             <button aria-label="Close add product page" className="manual-product-close" onClick={() => router.push("/builder/products")} type="button"><XIcon size={24} /></button>
           </header>
 
-          {submissionView === "none" && uploadStage !== "published" ? <section className="manual-product-section">
+          {submissionView === "none" ? <section className="manual-product-section">
             <h3>Product source</h3>
             <div className="manual-product-source-toggle">
               <button className={source === "own" ? "active" : ""} onClick={() => setSource("own")} type="button"><UploadIcon size={18} /> Own product</button>
               <button className={source === "supplier" ? "active" : ""} onClick={() => setSource("supplier")} type="button"><BoxIcon size={18} /> Supplier product</button>
             </div>
-            {source === "supplier" ? (
-              <div className="supplier-product-picker">
-                <ManualField icon={<BoxIcon size={20} />} label="Supplier"><select onChange={(event) => chooseSupplier(event.target.value)} value={selectedSupplierId}>{supplierProductCatalog.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.supplier}</option>)}</select></ManualField>
-                <ManualField icon={<ClipboardIcon size={20} />} label="Supplier product"><select onChange={(event) => setSelectedProductCode(event.target.value)} value={selectedProductCode}>{selectedSupplier.products.map((product) => <option key={product.code} value={product.code}>{product.name}</option>)}</select></ManualField>
-                <div className="supplier-product-list">
-                  {selectedSupplier.products.map((product) => (
-                    <button className={product.code === selectedProductCode ? "active" : ""} key={product.code} onClick={() => setSelectedProductCode(product.code)} type="button">
-                      <span style={{ backgroundImage: `url("${product.image}")` }} />
-                      <div><strong>{product.name}</strong><small>{product.code} &bull; {product.category} &bull; {product.room}</small></div>
-                      <em>{product.price}</em>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+            {source === "supplier" ? <div className="supplier-product-picker" role="status"><p>The supplier catalogue is unavailable. No sample products are shown or selectable. Try again when a live catalogue is connected.</p></div> : null}
           </section> : null}
 
-          {submissionView === "none" && uploadStage !== "published" && source === "own" ? (
+          {submissionView === "none" && source === "own" ? (
             <section className="manual-product-section">
               <h3>How would you like to add it?</h3>
               <div className="manual-product-source-toggle manual-product-source-toggle--sub">
@@ -197,144 +106,17 @@ export function AddProductPage() {
             </section>
           ) : null}
 
-          {submissionView === "none" && uploadStage !== "published" && source === "own" && ownMode !== "manual" && uploadStage === "form" ? (
+          {submissionView === "none" && source === "own" && ownMode !== "manual" ? (
             <>
-             <section className="manual-product-section manual-product-upload-panel">
-                <label className="manual-product-upload-select">
-                  Assign to display home
-                  <select defaultValue="Tarneit 42 - The Whitmore">
-                    <option>Tarneit 42 - The Whitmore</option>
-                    <option>Hoppers Crossing - The Delray</option>
-                  </select>
-                </label>
-             </section>
-              <section className="manual-product-section manual-product-upload-panel">
-                <h3>Upload your {ownMode === "csv" ? "CSV" : "invoice"}</h3>                
-                
-                <p className="manual-product-upload-subtitle">Upload your {ownMode === "csv" ? "CSV" : "invoice"} to start extraction.</p>
-
-                <button className="manual-product-upload-dropzone" onClick={() => setNotice("File picker opened.")} type="button">
-                  <UploadIcon size={30} />
-                  <strong>Drag & drop your {ownMode === "csv" ? "CSV" : "invoice"}</strong>
-                  <small>{ownMode === "csv" ? "CSV file" : "Invoice file"}</small>
-                  <em>Browse file</em>
-                </button>               
-
-                <button className="manual-product-upload-primary" onClick={() => setUploadStage("processing")} type="button">
-                  <SparklesIcon size={15} /> Upload & start AI extraction
-                </button>
+              <section className="manual-product-section manual-product-upload-panel" role="status">
+                <h3>{ownMode === "csv" ? "CSV import" : "Invoice import"}</h3>
+                <p>Import and extraction are unavailable. No sample products are generated. Switch to Manual add to enter product details.</p>
+                <button onClick={() => { setOwnMode("manual"); setNotice("Manual product entry selected."); }} type="button">Switch to manual add</button>
               </section>
             </>
           ) : null}
 
-          {submissionView === "none" && uploadStage !== "published" && source === "own" && ownMode !== "manual" && uploadStage === "processing" ? (
-            <section className="manual-product-section manual-product-processing-panel">
-              <header className="manual-product-processing-header">
-                <span>02</span>
-                <div>
-                  <h3>AI is reading your PDF</h3>
-                  <p>Whitmore product guide.pdf - 14 pages</p>
-                </div>
-              </header>
-
-              <div className="manual-product-processing-list">
-                {extractionTasks.map((task, index) => {
-                  const rowState =
-                    processingStep > index + 1
-                      ? "done"
-                      : processingStep === index + 1
-                        ? "running"
-                        : "waiting";
-                  const isRunning = rowState === "running";
-                  const isDone = rowState === "done";
-
-                  return (
-                    <article className={rowState} key={task.label}>
-                      <span>{isRunning ? <SparklesIcon size={16} /> : <CheckIcon size={16} />}</span>
-                      <strong>{task.label}</strong>
-                      <small>{isDone ? "Done" : isRunning ? "Running" : "Waiting"}</small>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          {submissionView === "none" && uploadStage !== "published" && source === "own" && ownMode !== "manual" && uploadStage === "results" ? (
-            <section className="manual-product-section manual-product-results-panel">
-              <PdfPanel
-                action={<button onClick={() => setNotice("All products sent to verification.")} type="button">Verify all</button>}
-                index="04"
-                title="AI extracted products"
-              >
-                <div className="pdf-extracted-list">
-                  {extractedProducts.map((product) => (
-                    <article className={product.status} key={product.name}>
-                      <span style={{ backgroundImage: `url("${product.image}")` }} />
-                      <div>
-                        <strong>{product.name}</strong>
-                        <small>{product.code} - {product.supplier} - {product.confidence}</small>
-                        <em>{product.status === "approved" ? "AI matched" : product.status === "pending" ? "No image" : "Flagged"}</em>
-                      </div>
-                      <button
-                        onClick={() => {
-                          if (product.status === "flagged") {
-                            setNotice(`${product.name} opened for mapping.`);
-                            setUploadStage("verify");
-                            return;
-                          }
-
-                          setNotice(`${product.name} reviewed.`);
-                        }}
-                        type="button"
-                      >
-                        {product.status === "flagged" ? "Map" : "Approve"}
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              </PdfPanel>
-              <div className="manual-product-results-footer">
-                {/* <button className="manual-product-secondary-action" onClick={() => setNotice("All products sent to verification.")} type="button">
-                  <ClipboardIcon size={18} /> Send all to verification
-                </button> */}
-                <button className="manual-product-primary-action" onClick={publishProduct} type="button">
-                  <CheckIcon size={18} /> Publish product
-                </button>
-              </div>
-            </section>
-          ) : null}
-
-          {completionState ? (
-            <section className={`manual-product-section manual-product-success-panel ${completionState.badgeClass ? "manual-product-draft-panel" : ""}`}>
-              <div className={`manual-product-success-badge ${completionState.badgeClass}`}>
-                {submissionView === "draft" ? <ClipboardIcon size={28} /> : <CheckIcon size={28} />}
-              </div>
-              <h3 className={completionState.titleClass}>{completionState.heading}</h3>
-              <p>{completionState.description}</p>
-              <div className="manual-product-success-actions">
-                <button onClick={() => router.push("/builder/products")} type="button">
-                  {completionState.primaryLabel}
-                </button>
-                <button onClick={completionState.primaryAction} type="button">
-                  {completionState.buttonLabel}
-                </button>
-              </div>
-            </section>
-          ) : null}
-
-          {submissionView === "none" && source === "own" && ownMode !== "manual" && uploadStage === "verify" ? (
-            <div className="manual-product-overlay manual-product-overlay--soft manual-product-overlay--verify" role="presentation" onClick={() => setUploadStage("results")}>
-              <div className="manual-product-verify-wrap" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-                <button aria-label="Close verify modal" className="manual-product-close manual-product-overlay-close" onClick={() => setUploadStage("results")} type="button">
-                  <XIcon size={24} />
-                </button>
-                <VerifyEditStep onNotice={(message) => setNotice(message)} />
-              </div>
-            </div>
-          ) : null}
-
-          {submissionView === "none" && uploadStage !== "published" && source === "own" && ownMode === "manual" ? (
+          {submissionView === "none" && source === "own" && ownMode === "manual" ? (
             <section className="manual-product-section">
               <h3>Product image</h3>
               <div className="manual-product-image-row">
@@ -358,7 +140,7 @@ export function AddProductPage() {
             </section>
           ) : null}
 
-          {submissionView === "none" && uploadStage !== "published" && source === "own" && ownMode === "manual" ? (
+          {submissionView === "none" && source === "own" && ownMode === "manual" ? (
             <section className="manual-product-section">
               <h3>Product details</h3>
               <div className="manual-product-form">
@@ -374,41 +156,20 @@ export function AddProductPage() {
               </div>
             </section>
           ) : null}
-          {submissionView === "none" && uploadStage !== "published" && source === "supplier" ? (
-            <section className="manual-product-section">
-              <h3>Selected supplier product</h3>
-              <div className="selected-supplier-product">
-                <span style={{ backgroundImage: `url("${selectedSupplierProduct.image}")` }} />
-                <div>
-                  <h4>{selectedSupplierProduct.name}</h4>
-                  <p>{selectedSupplier.supplier} &bull; {selectedSupplierProduct.code}</p>
-                  <small>{selectedSupplierProduct.category} &bull; Suggested room: {selectedSupplierProduct.room} &bull; {selectedSupplierProduct.price}</small>
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {submissionView === "none" && !(source === "own" && ownMode !== "manual" && (uploadStage === "processing" || uploadStage === "verify")) ? (
+          {submissionView === "none" && source === "own" && ownMode === "manual" ? (
             <div className="manual-product-info">
               <span>i</span>
               <p>
-                <strong>
-                  {source === "own"
-                    ? ownMode !== "manual"
-                      ? "Uploaded products go straight to your verification queue"
-                      : "Manually added products go straight to your verification queue"
-                    : "Supplier products go straight to your verification queue"}
-                </strong>
-                <br />
-                and require approval before publishing.
+                <strong>Product save and publish are not connected in this form.</strong>
+                <br />No product will be added to the catalogue from this screen.
               </p>
             </div>
           ) : null}
 
-          {submissionView === "none" && !(source === "own" && ownMode !== "manual" && (uploadStage === "results" || uploadStage === "verify")) ? (
+          {submissionView === "none" && source === "own" && ownMode === "manual" ? (
             <footer className="manual-product-footer">
               <button onClick={() => router.push("/builder/products")} type="button"><span aria-hidden="true">&#8592;</span> Back</button>
-              <button onClick={() => saveDraft(source === "supplier" ? `${selectedSupplierProduct.name} saved as draft.` : "Your product saved as draft.")} type="button"><ClipboardIcon size={19} /> Save as draft</button>
+              <button onClick={() => saveDraft("Saving products is not connected. No product was saved.")} type="button"><ClipboardIcon size={19} /> Save as draft</button>
               <button className="primary" onClick={publishProduct} type="button"><CheckIcon size={19} /> Publish</button>
             </footer>
           ) : null}

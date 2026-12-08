@@ -13,14 +13,16 @@ export type AdminDirectoryRow = {
   metricValue: string;
   status: "Active" | "Pending" | "Review" | "Inactive";
   updated: string;
+  licenseNumber?: string | null;
+  licenseVerificationStatus?: "pending" | "verified" | "rejected";
+  licenseReview?: {
+    id: string;
+    status: "verified" | "rejected";
+    evidence: string;
+    reviewedAt: string;
+    reviewer: { id?: string; name: string; email: string };
+  } | null;
 };
-
-export const adminStats = [
-  { label: "Active builders", value: "42", note: "+6 this month", icon: HomeIcon },
-  { label: "Supplier partners", value: "128", note: "18 pending review", icon: BoxIcon },
-  { label: "Customers", value: "8,420", note: "+14% growth", icon: UsersIcon },
-  { label: "Platform activity", value: "24.8k", note: "Visits this month", icon: UsersIcon },
-] as const;
 
 export const adminDirectoryMeta: Record<AdminDirectoryType, { title: string; eyebrow: string; description: string; icon: (props: { size?: number; className?: string }) => ReactNode }> = {
   builders: {
@@ -63,10 +65,3 @@ export const adminDirectories: Record<AdminDirectoryType, AdminDirectoryRow[]> =
     { id: "CUS-7784", name: "Henry Walker", primary: "Flooring shortlist", secondary: "henry.walker@example.com", location: "Noosa, QLD", metricLabel: "Saved products", metricValue: "7", status: "Inactive", updated: "5 days ago" },
   ],
 };
-
-export const adminRecentActivity = [
-  "Metricon Homes published 2 new display homes",
-  "Acme Surfaces uploaded 16 catalogue products",
-  "18 customers saved products during display visits",
-  "3 supplier accounts are waiting for verification",
-] as const;

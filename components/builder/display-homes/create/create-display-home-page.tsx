@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { BuilderShell } from "@/components/builder/builder-shell";
-import { ArrowIcon, SparklesIcon } from "@/components/icons";
+import { ArrowIcon } from "@/components/icons";
 import { CreateStepper } from "@/components/builder/display-homes/create/create-stepper";
 import { ClassificationStep } from "@/components/builder/display-homes/create/steps/classification-step";
 import { DetailsStep } from "@/components/builder/display-homes/create/steps/details-step";
@@ -35,9 +35,7 @@ export function CreateDisplayHomePage() {
   const [detailsValidationAttempt, setDetailsValidationAttempt] = useState(0);
   const [classificationValidationAttempt, setClassificationValidationAttempt] = useState(0);
   const [floorPlanValidationAttempt, setFloorPlanValidationAttempt] = useState(0);
-  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
   const [isRoomStepConfirmOpen, setIsRoomStepConfirmOpen] = useState(false);
-  const generationTimerRef = useRef<number | null>(null);
 
   const activeIndex = createDisplayHomeSteps.findIndex((step) => step.id === activeStep);
   const nextStep = useMemo(
@@ -48,14 +46,6 @@ export function CreateDisplayHomePage() {
     () => createDisplayHomeSteps[Math.max(activeIndex - 1, 0)]?.id,
     [activeIndex],
   );
-
-  useEffect(() => {
-    return () => {
-      if (generationTimerRef.current) {
-        window.clearTimeout(generationTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -103,30 +93,11 @@ export function CreateDisplayHomePage() {
     }
 
     setIsRoomStepConfirmOpen(false);
-    setIsGeneratingAi(true);
-
-    if (generationTimerRef.current) {
-      window.clearTimeout(generationTimerRef.current);
-    }
-
-    generationTimerRef.current = window.setTimeout(() => {
-      setActiveStep(nextStep);
-      setIsGeneratingAi(false);
-      generationTimerRef.current = null;
-    }, 1800);
+    setActiveStep(nextStep);
   };
 
   const cancelRoomStepNext = () => {
     setIsRoomStepConfirmOpen(false);
-  };
-
-  const isWorkflowLoading = isGeneratingAi;
-  const getLoaderMessage = () => {
-    if (activeStep === "rooms") {
-      return "Submitting your data and preparing the next step.";
-    }
-
-    return "Please wait while we prepare the next step.";
   };
 
   const renderActiveStep = () => {
@@ -164,15 +135,6 @@ export function CreateDisplayHomePage() {
           </header>
           <div className="create-home-workflow-stage">
             {renderActiveStep()}
-            {isWorkflowLoading ? (
-              <div className="create-home-ai-loader" role="status" aria-live="polite" aria-label="Generating AI data">
-                <span className="create-home-ai-loader-orb">
-                  <SparklesIcon size={20} />
-                </span>
-                <strong>AI generating your data</strong>
-                <p>{getLoaderMessage()}</p>
-              </div>
-            ) : null}
           </div>
           {activeStep !== "qr" ? (
             <footer className="create-home-workflow-actions">
@@ -181,7 +143,7 @@ export function CreateDisplayHomePage() {
               </button>
               <button
                 className="create-home-primary"
-                disabled={activeIndex === createDisplayHomeSteps.length - 1 || isWorkflowLoading}
+                disabled={activeIndex === createDisplayHomeSteps.length - 1}
                 onClick={goToNextStep}
                 type="button"
               >
@@ -202,16 +164,16 @@ export function CreateDisplayHomePage() {
             role="dialog"
           >
             <header>
-              <span><SparklesIcon size={20} /></span>
+                <span>i</span>
               <div>
-                <h2 id="room-step-confirm-title">Continue to QR generation?</h2>
-                <p>The room list is confirmed. We can move to the QR generation step next.</p>
+                <h2 id="room-step-confirm-title">Continue to draft review?</h2>
+                <p>This workflow does not save the display home or generate a QR code yet.</p>
               </div>
             </header>
 
             <div className="staff-modal-form">
               <p style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
-                Before moving ahead, please confirm that the detected rooms are correct. If yes, we will open the QR step next.
+                Your manually entered room list will stay in this browser step only. Continue to review the draft preview?
               </p>
             </div>
 
@@ -220,7 +182,7 @@ export function CreateDisplayHomePage() {
                 Not yet
               </button>
               <button className="primary" onClick={confirmRoomStepNext} type="button">
-                Confirm and continue
+                Continue to review
               </button>
             </footer>
           </section>

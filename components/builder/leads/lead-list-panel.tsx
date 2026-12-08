@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { leadStats, type Lead, type LeadStatus } from "@/components/builder/leads/data";
 import { LeadWindow } from "@/components/builder/leads/lead-window";
 
@@ -7,16 +7,16 @@ const statusOptions: LeadStatus[] = ["New", "Contacted", "Approved"];
 
 export function LeadListPanel({ activeLeadId, leads, onExport, onSelectLead }: { activeLeadId?: string; leads: Lead[]; onExport: () => void; onSelectLead: (lead: Lead) => void }) {
   const [page, setPage] = useState(1);
-  const [rows, setRows] = useState(leads);
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, LeadStatus>>({});
+  const rows = useMemo(
+    () => leads.map((lead) => ({ ...lead, status: statusOverrides[lead.id] ?? lead.status })),
+    [leads, statusOverrides],
+  );
   const pageCount = Math.ceil(leads.length / pageSize);
   const pagedLeads = useMemo(() => rows.slice((page - 1) * pageSize, page * pageSize), [rows, page]);
 
-  useEffect(() => {
-    setRows(leads);
-  }, [leads]);
-
   function updateStatus(leadId: string, status: LeadStatus) {
-    setRows((current) => current.map((lead) => (lead.id === leadId ? { ...lead, status } : lead)));
+    setStatusOverrides((current) => ({ ...current, [leadId]: status }));
   }
 
   return (

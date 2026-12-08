@@ -16,28 +16,20 @@ function isAllowedUpload(file: File | null) {
 
 export function FloorPlanStep({ onValidityChange, validationAttempt = 0 }: FloorPlanStepProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   const shouldShowValidation = validationAttempt > 0;
   const isValidUpload = useMemo(() => isAllowedUpload(selectedFile), [selectedFile]);
 
-  useEffect(() => {
-    if (!selectedFile || !selectedFile.type.startsWith("image/")) {
-      setPreviewUrl(null);
-      return;
-    }
-
-    const url = URL.createObjectURL(selectedFile);
-    setPreviewUrl(url);
-
-    return () => URL.revokeObjectURL(url);
-  }, [selectedFile]);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview.url);
+  }, [preview]);
 
   useEffect(() => {
     onValidityChange?.(isValidUpload);
   }, [isValidUpload, onValidityChange]);
 
-  const hasFile = Boolean(selectedFile);
   const isImage = Boolean(selectedFile && selectedFile.type.startsWith("image/"));
+  const previewUrl = preview?.file === selectedFile ? preview.url : null;
   const validationError = shouldShowValidation && !selectedFile
     ? "Upload a floor plan to continue."
     : shouldShowValidation && selectedFile && !isAllowedUpload(selectedFile)
@@ -93,8 +85,13 @@ export function FloorPlanStep({ onValidityChange, validationAttempt = 0 }: Floor
                 const file = event.target.files?.[0] ?? null;
                 if (!file) {
                   setSelectedFile(null);
+                  setPreview(null);
                   return;
                 }
+
+                setPreview(file.type.startsWith("image/")
+                  ? { file, url: URL.createObjectURL(file) }
+                  : null);
 
                 if (file.type.startsWith("image/") || file.type === "application/pdf") {
                   setSelectedFile(file);

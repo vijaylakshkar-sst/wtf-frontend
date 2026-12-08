@@ -1,7 +1,7 @@
 export type ProductStatus = "Verified" | "AI mapped" | "Flagged" | "Draft";
 
 export type Product = {
-  id: number;
+  id: number | string;
   name: string;
   supplier: string;
   room: string;
@@ -9,6 +9,11 @@ export type Product = {
   status: ProductStatus;
   image: string;
   imagePosition: string;
+  description?: string;
+  mainCategory?: string;
+  displayHomeId?: string | null;
+  roomId?: string | null;
+  createdAt?: string | null;
 };
 
 export const productStats = [
@@ -31,19 +36,4 @@ export const flaggedProducts = [
   { name: "Unidentified Stone Surface", room: "Kitchen", confidence: "42%", image: "/builder_section.png", imagePosition: "center 66%" },
   { name: "Unidentified Timber Floor", room: "Living", confidence: "38%", image: "/hero.png", imagePosition: "center 74%" },
   { name: "Unidentified Tapware", room: "Ensuite", confidence: "35%", image: "/supplier_section.png", imagePosition: "center 63%" },
-] as const;
-
-export const supplierProductCatalog = [
-  { id: "caesarstone", supplier: "Caesarstone", products: [
-    { code: "CST-CQ-20", name: "Calacatta Quartz 20mm", category: "Benchtops", room: "Kitchen", price: "$320 / m2", image: "/builder_section.png" },
-    { code: "CST-AV-30", name: "Alpine White Quartz 30mm", category: "Benchtops", room: "Kitchen", price: "$380 / m2", image: "/builder_section.png" },
-  ] },
-  { id: "hybrid-floors", supplier: "Hybrid Floors", products: [
-    { code: "HF-CO-6", name: "Coastal Oak 6mm", category: "Flooring", room: "Living", price: "$72 / m2", image: "/hero.png" },
-    { code: "HF-BO-8", name: "Blackbutt Oak 8mm", category: "Flooring", room: "Bedroom", price: "$84 / m2", image: "/hero.png" },
-  ] },
-  { id: "abi-interiors", supplier: "ABI Interiors", products: [
-    { code: "ABI-ELO-GM", name: "Elysian Mixer Gunmetal", category: "Tapware", room: "Ensuite", price: "$249", image: "/supplier_section.png" },
-    { code: "ABI-KIT-BR", name: "Kitchen Mixer Brushed Brass", category: "Tapware", room: "Kitchen", price: "$319", image: "/supplier_section.png" },
-  ] },
 ] as const;
