@@ -24,8 +24,14 @@ export function ChangePasswordPage() {
       setError("The new passwords must match.");
       return;
     }
-    if ([...newPassword].length < 8) {
-      setError("Use at least 8 characters for your new password.");
+    if (
+      [...newPassword].length < 8
+      || !/\p{Lu}/u.test(newPassword)
+      || !/\p{Ll}/u.test(newPassword)
+      || !/\p{Nd}/u.test(newPassword)
+      || !/[\p{P}\p{S}]/u.test(newPassword)
+    ) {
+      setError("Use at least 8 characters, including uppercase and lowercase letters, a number, and a special character.");
       return;
     }
 

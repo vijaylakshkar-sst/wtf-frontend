@@ -3,7 +3,7 @@ import { PdfPanel } from "@/components/builder/products/upload-pdf/pdf-panel";
 
 export function VerifyEditStep({ onNotice }: { onNotice: (notice: string) => void }) {
   return (
-    <PdfPanel index="05" title="Verify & edit" action={<button onClick={() => onNotice("Verified products published.")} type="button">Publish</button>}>
+    <PdfPanel index="05" title="Verify & edit" action={<button onClick={() => onNotice("Review saved locally. No products were published because this workflow is not connected to the product API yet.")} type="button">Save review</button>}>
       <div className="pdf-edit-card">
         <span style={{ backgroundImage: `url("/builder_section.png")` }} />
         <div><strong>Calacatta Quartz 20mm</strong><small>AI - p3</small></div>

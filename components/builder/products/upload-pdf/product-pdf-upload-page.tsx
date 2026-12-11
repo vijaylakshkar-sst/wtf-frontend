@@ -42,7 +42,7 @@ export function ProductPdfUploadPage() {
           <div className="product-pdf-info"><span>i</span><p><strong>All extracted products go straight to your verification queue for approval before publishing.</strong><br />You can manage and map all products later from the product library.</p></div>
           <footer className="product-pdf-actions">
             <button disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))} type="button">Back</button>
-            <button className="pdf-primary" disabled={activeStep === pdfWorkflowSteps.length - 1} onClick={() => setActiveStep((step) => Math.min(pdfWorkflowSteps.length - 1, step + 1))} type="button">{activeStep === 4 ? "Publish" : activeStep === 5 ? "Done" : "Next step"} <ArrowIcon size={14} /></button>
+            <button className="pdf-primary" disabled={activeStep === pdfWorkflowSteps.length - 1} onClick={() => setActiveStep((step) => Math.min(pdfWorkflowSteps.length - 1, step + 1))} type="button">{activeStep === 4 ? "Continue" : activeStep === 5 ? "Done" : "Next step"} <ArrowIcon size={14} /></button>
           </footer>
           <p className="product-pdf-notice" role="status">{currentStep}: {notice}</p>
         </div>

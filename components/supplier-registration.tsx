@@ -1,20 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowIcon, BoxIcon, CheckIcon, MapPinIcon, PhoneIcon, ShieldIcon, UsersIcon } from "@/components/icons";
+import { backendRequest } from "@/lib/backend-api";
 
-const Field = ({ label, placeholder, wide = false }: { label: string; placeholder: string; wide?: boolean }) => (
+const Field = ({ label, wide = false, ...inputProps }: ComponentPropsWithoutRef<"input"> & { label: string; wide?: boolean }) => (
   <label className={wide ? "registration-field wide" : "registration-field"}>
     <span>{label}</span>
-    <input placeholder={placeholder} />
+    <input {...inputProps} />
   </label>
 );
 
-const SelectField = ({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) => (
+const SelectField = ({ label, children, name, wide = false }: { label: string; children: React.ReactNode; name: string; wide?: boolean }) => (
   <label className={wide ? "registration-field wide" : "registration-field"}>
     <span>{label}</span>
-    <select defaultValue="">
+    <select defaultValue="" name={name} required>
       <option value="" disabled>{children}</option>
       <option>Appliances</option>
       <option>Flooring</option>
@@ -42,6 +43,45 @@ const ContactRow = ({ title, children }: { title: string; children: React.ReactN
 
 export function SupplierRegistration() {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting) return;
+
+    const form = new FormData(event.currentTarget);
+    const primaryContactName = String(form.get("primaryContactName") || "").trim();
+    const [firstName, ...lastNameParts] = primaryContactName.split(/\s+/).filter(Boolean);
+    const password = String(form.get("password") || "");
+    const passwordIsStrong = /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
+
+    if (!firstName || !passwordIsStrong) {
+      setError("Enter a contact name and a password with uppercase, lowercase, number, and special character.");
+      return;
+    }
+
+    const payload = Object.fromEntries(form.entries());
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await backendRequest("/suppliers/register", {
+        method: "POST",
+        body: JSON.stringify({
+          ...payload,
+          firstName,
+          lastName: lastNameParts.join(" "),
+          email: payload.primaryContactEmail,
+          phone: payload.primaryContactPhone,
+        }),
+      });
+      setIsSubmitted(true);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to submit supplier details. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <main className="registration-page">
@@ -54,7 +94,7 @@ export function SupplierRegistration() {
           <h1>Supplier registration</h1>
           <p>Step 1 of 2 - Supplier business information</p>
           <div className="registration-steps">
-            <button className={isSubmitted ? "done" : "active"} onClick={() => setIsSubmitted(false)} type="button"><b>{isSubmitted ? <CheckIcon size={16} /> : "1"}</b><span>Business info</span></button>
+          <button className={isSubmitted ? "done" : "active"} onClick={() => !isSubmitting && setIsSubmitted(false)} type="button"><b>{isSubmitted ? <CheckIcon size={16} /> : "1"}</b><span>Business info</span></button>
             <i />
             <button className={isSubmitted ? "active" : ""} type="button"><b>2</b><span>Verification</span></button>
           </div>
@@ -78,49 +118,55 @@ export function SupplierRegistration() {
           <div className="verification-actions end"><div><button disabled>Go to dashboard <ArrowIcon size={18} /></button><small>Dashboard access will be enabled<br />after verification is approved.</small></div></div>
         </section>
       ) : (
-        <form className="registration-card" onSubmit={(event) => { event.preventDefault(); setIsSubmitted(true); }}>
+        <form className="registration-card" onSubmit={submitRegistration}>
           <FormSection icon={<BoxIcon />} title="Business details">
-            <Field label="Company name" placeholder="Acme Supplies Pty Ltd" />
-            <Field label="Trading name" placeholder="Acme Surfaces" />
-            <Field label="Business registration number" placeholder="ABN / ACN" />
-            <Field label="Website" placeholder="https://..." />
-            <SelectField label="Industry category">Select industry category</SelectField>
-            <Field label="Showroom locations" placeholder="Melbourne, Geelong, Sydney..." wide />
-            <Field label="Service areas" placeholder="VIC, NSW, QLD or specific suburbs..." wide />
+            <Field label="Company name" name="companyName" placeholder="Acme Supplies Pty Ltd" required />
+            <Field label="Trading name" name="tradingName" placeholder="Acme Surfaces" />
+            <Field label="Business registration number" name="businessRegistrationNumber" placeholder="ABN / ACN" />
+            <Field label="Website" name="website" placeholder="https://..." type="url" />
+            <SelectField label="Industry category" name="industryCategory">Select industry category</SelectField>
+            <Field label="Showroom locations" name="showroomLocations" placeholder="Melbourne, Geelong, Sydney..." wide />
+            <Field label="Service areas" name="serviceAreas" placeholder="VIC, NSW, QLD or specific suburbs..." wide />
           </FormSection>
 
           <FormSection icon={<UsersIcon />} title="Contact information">
             <ContactRow title="Primary contact">
-              <Field label="Name" placeholder="Jane Smith" />
-              <Field label="Email" placeholder="jane@company.com.au" />
-              <Field label="Phone" placeholder="+61 4XX XXX XXX" />
+              <Field label="Name" name="primaryContactName" placeholder="Jane Smith" required />
+              <Field label="Email" name="primaryContactEmail" placeholder="jane@company.com.au" required type="email" />
+              <Field label="Phone" name="primaryContactPhone" placeholder="+61 4XX XXX XXX" type="tel" />
             </ContactRow>
             <ContactRow title="Sales contact">
-              <Field label="Name" placeholder="Alex Lee" />
-              <Field label="Email" placeholder="sales@company.com.au" />
-              <Field label="Phone" placeholder="+61 4XX XXX XXX" />
+              <Field label="Name" name="salesContactName" placeholder="Alex Lee" />
+              <Field label="Email" name="salesContactEmail" placeholder="sales@company.com.au" type="email" />
+              <Field label="Phone" name="salesContactPhone" placeholder="+61 4XX XXX XXX" type="tel" />
             </ContactRow>
             <ContactRow title="Marketing contact">
-              <Field label="Name" placeholder="Sam Taylor" />
-              <Field label="Email" placeholder="marketing@company.com.au" />
-              <Field label="Phone" placeholder="+61 4XX XXX XXX" />
+              <Field label="Name" name="marketingContactName" placeholder="Sam Taylor" />
+              <Field label="Email" name="marketingContactEmail" placeholder="marketing@company.com.au" type="email" />
+              <Field label="Phone" name="marketingContactPhone" placeholder="+61 4XX XXX XXX" type="tel" />
             </ContactRow>
             <ContactRow title="Product support contact">
-              <Field label="Name" placeholder="Chris Morgan" />
-              <Field label="Email" placeholder="support@company.com.au" />
-              <Field label="Phone" placeholder="+61 4XX XXX XXX" />
+              <Field label="Name" name="productSupportContactName" placeholder="Chris Morgan" />
+              <Field label="Email" name="productSupportContactEmail" placeholder="support@company.com.au" type="email" />
+              <Field label="Phone" name="productSupportContactPhone" placeholder="+61 4XX XXX XXX" type="tel" />
             </ContactRow>
           </FormSection>
 
           <FormSection icon={<MapPinIcon />} title="Supplier coverage">
-            <Field label="Primary warehouse / dispatch location" placeholder="Suburb, state" />
-            <Field label="Customer support phone" placeholder="+61 4XX XXX XXX" />
-            <Field label="General enquiries email" placeholder="hello@company.com.au" wide />
+            <Field label="Primary warehouse / dispatch location" name="primaryWarehouseDispatchLocation" placeholder="Suburb, state" />
+            <Field label="Customer support phone" name="customerSupportPhone" placeholder="+61 4XX XXX XXX" type="tel" />
+            <Field label="General enquiries email" name="generalEnquiriesEmail" placeholder="hello@company.com.au" type="email" wide />
           </FormSection>
 
+          <FormSection icon={<ShieldIcon />} title="Account access">
+            <Field aria-describedby="supplier-password-requirements" label="Password" name="password" placeholder="Create a secure password" required type="password" wide />
+            <small className="wide" id="supplier-password-requirements">Use at least 8 characters, including uppercase and lowercase letters, a number, and a special character.</small>
+          </FormSection>
+
+          {error && <p className="auth-error" role="alert">{error}</p>}
           <div className="registration-actions">
             <Link className="registration-back" href="/">Back to homepage</Link>
-            <button className="registration-primary" type="submit"><PhoneIcon size={18} /> Submit supplier details <ArrowIcon size={18} /></button>
+            <button className="registration-primary" disabled={isSubmitting} type="submit"><PhoneIcon size={18} /> {isSubmitting ? "Submitting…" : "Submit supplier details"} <ArrowIcon size={18} /></button>
           </div>
         </form>
       )}

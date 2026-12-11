@@ -42,7 +42,7 @@ export function SupplierProductPdfUploadPage() {
           <div className="product-pdf-info"><span>i</span><p><strong>All extracted supplier products go straight to verification before publishing.</strong><br />You can manage, map and associate products with builders later from Product Management.</p></div>
           <footer className="product-pdf-actions">
             <button disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))} type="button">Back</button>
-            <button className="pdf-primary" disabled={activeStep === pdfWorkflowSteps.length - 1} onClick={() => setActiveStep((step) => Math.min(pdfWorkflowSteps.length - 1, step + 1))} type="button">{activeStep === 4 ? "Publish" : activeStep === 5 ? "Done" : "Next step"} <ArrowIcon size={14} /></button>
+            <button className="pdf-primary" disabled={activeStep === pdfWorkflowSteps.length - 1} onClick={() => setActiveStep((step) => Math.min(pdfWorkflowSteps.length - 1, step + 1))} type="button">{activeStep === 4 ? "Continue" : activeStep === 5 ? "Done" : "Next step"} <ArrowIcon size={14} /></button>
           </footer>
           <p className="product-pdf-notice" role="status">{currentStep}: {notice}</p>
         </div>
